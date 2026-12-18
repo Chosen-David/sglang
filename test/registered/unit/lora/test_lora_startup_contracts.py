@@ -24,6 +24,7 @@ from sglang.srt.lora.utils import get_hidden_dim
 from sglang.srt.models.beam import BeamModel
 from sglang.srt.models.glm5_next import Glm5NextForConditionalGeneration
 from sglang.srt.models.laguna import LagunaModel
+from sglang.srt.models.qwen3_5_text import Qwen3_5ForCausalLM, Qwen3_5MoeForCausalLM
 from sglang.srt.runtime_context import get_context, get_parallel
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase
@@ -108,6 +109,33 @@ class TestStartupValidation(CustomTestCase):
         with patch.object(manager, "set_lora_module", side_effect=lambda name, _: name):
             with self.assertRaisesRegex(ValueError, "meta_mlp routed banks"):
                 manager.init_lora_modules()
+
+
+class TestQwen35TextLoRA(CustomTestCase):
+    def test_text_only_gdn_projection(self):
+        config = SimpleNamespace(
+            hidden_size=1024,
+            head_dim=128,
+            linear_key_head_dim=64,
+            linear_num_key_heads=4,
+            linear_value_head_dim=128,
+            linear_num_value_heads=8,
+        )
+        for wrapper in (Qwen3_5ForCausalLM, Qwen3_5MoeForCausalLM):
+            with self.subTest(wrapper=wrapper.__name__):
+                model = wrapper.__new__(wrapper)
+                torch.nn.Module.__init__(model)
+                model.model = wrapper.body_cls.__new__(wrapper.body_cls)
+                torch.nn.Module.__init__(model.model)
+                model.model.config = config
+                self.assertEqual(
+                    get_hidden_dim("in_proj_qkvz", config, model, layer_idx=0),
+                    (1024, 2560),
+                )
+                self.assertTrue(
+                    model.should_apply_lora("model.layers.0.linear_attn.in_proj_qkvz")
+                )
+                self.assertFalse(model.should_apply_lora("lm_head"))
 
 
 class TestLagunaPerLayerAttentionDims(CustomTestCase):
