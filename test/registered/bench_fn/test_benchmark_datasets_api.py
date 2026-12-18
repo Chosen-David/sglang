@@ -42,6 +42,7 @@ from sglang.benchmark.datasets.generated_shared_prefix import (
 )
 from sglang.benchmark.datasets.image import (
     ImageDataset,
+    parse_image_resolution,
     parse_random_image_resolution,
     sample_image_requests,
 )
@@ -718,7 +719,25 @@ class TestBenchmarkDatasetsAPI(CustomTestCase):
             ],
         )
 
+    def test_image_resolution_normalization(self):
+        for preset, size in (
+            ("4K", (3840, 2160)),
+            ("1080P", (1920, 1080)),
+            (" 720p ", (1280, 720)),
+            (" 360P ", (640, 360)),
+            (" 480X640 ", (640, 480)),
+        ):
+            with self.subTest(preset=preset):
+                self.assertEqual(parse_image_resolution(preset), size)
+        for invalid in ("0x640", "480x0", "abcx640"):
+            with self.assertRaises(ValueError):
+                parse_image_resolution(invalid)
+
     def test_parse_random_image_resolution(self):
+        self.assertEqual(
+            parse_random_image_resolution("RANDOM:720P-1080P"),
+            ((1280, 720), (1920, 1080)),
+        )
         self.assertEqual(
             parse_random_image_resolution("random:256x384-1024x1536"),
             ((384, 256), (1536, 1024)),

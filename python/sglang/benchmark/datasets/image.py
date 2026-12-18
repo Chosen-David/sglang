@@ -73,7 +73,7 @@ class ImageDataset(BaseDataset):
 def parse_image_resolution(image_resolution: str) -> Tuple[int, int]:
     """Parse image resolution into (width, height).
 
-    Supports presets '1080p', '720p', '360p' and custom 'heightxwidth' format
+    Supports presets '4k', '1080p', '720p', '360p' and custom 'heightxwidth' format
     (e.g., '1080x1920' means height=1080, width=1920).
     """
     resolution_to_size = {
@@ -82,10 +82,10 @@ def parse_image_resolution(image_resolution: str) -> Tuple[int, int]:
         "720p": (1280, 720),
         "360p": (640, 360),
     }
-    if image_resolution in resolution_to_size:
-        return resolution_to_size[image_resolution]
-
     res = image_resolution.strip().lower()
+    if res in resolution_to_size:
+        return resolution_to_size[res]
+
     if "x" in res:
         parts = res.split("x")
         if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
